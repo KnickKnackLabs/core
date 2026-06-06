@@ -9,6 +9,7 @@ use std::{ffi::OsStr, fs, ops::Deref};
 
 use async_recursion::async_recursion;
 use mail_builder::{
+    headers::text::Text,
     mime::{BodyPart, MimePart},
     MessageBuilder,
 };
@@ -181,8 +182,16 @@ impl<'a> MmlBodyCompiler {
                     "multipart/signed; protocol=\"application/pgp-signature\"; micalg=\"pgp-sha256\"",
                     vec![
                         clear_part,
-                        MimePart::new("application/pgp-signature", signature_bytes)
-                            .transfer_encoding("7bit"),
+                        MimePart::new(
+                            "application/pgp-signature; name=\"signature.asc\"",
+                            signature_bytes,
+                        )
+                        .attachment("signature.asc")
+                        .header(
+                            "Content-Description",
+                            Text::new("OpenPGP digital signature"),
+                        )
+                        .transfer_encoding("7bit"),
                     ],
                 );
 

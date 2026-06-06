@@ -12,6 +12,41 @@ use process::Command;
 use tokio::test;
 
 #[test_log::test(test)]
+async fn pgp_signature_part_is_named() {
+    let pgp = Pgp::Commands(PgpCommands {
+        sign_cmd: Some(Command::new(
+            "printf '%s\\n' '-----BEGIN PGP SIGNATURE-----' '' 'mock-signature' '-----END PGP SIGNATURE-----'",
+        )),
+        ..Default::default()
+    });
+
+    let mml = concat_line!(
+        "From: alice@localhost",
+        "To: bob@localhost",
+        "Subject: subject",
+        "",
+        "<#part type=text/plain sign=pgpmime>",
+        "Signed message!",
+        "<#/part>",
+    );
+
+    let msg = MmlCompilerBuilder::new()
+        .with_pgp(pgp)
+        .build(mml)
+        .unwrap()
+        .compile()
+        .await
+        .unwrap()
+        .into_msg_builder()
+        .write_to_string()
+        .unwrap();
+
+    assert!(msg.contains("Content-Type: application/pgp-signature; name=\"signature.asc\""));
+    assert!(msg.contains("Content-Disposition: attachment; filename=\"signature.asc\""));
+    assert!(msg.contains("Content-Description: OpenPGP digital signature"));
+}
+
+#[test_log::test(test)]
 async fn pgp_cmds() {
     let pgp = Pgp::Commands(PgpCommands {
         encrypt_cmd: Some(Command::new(
